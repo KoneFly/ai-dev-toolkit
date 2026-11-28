@@ -14,6 +14,11 @@
   let questionSubTab = 'examples'; // 'examples' | 'examMapping'
 
   KnowledgeView.render = function (chId) {
+    const saved = App.state.readingContext?.knowledge;
+    if (!currentChId && saved && App.state.chapters?.[saved.chapter]) {
+      currentChId = saved.chapter;
+      currentTab = ['keypoints','questions'].includes(saved.tab) ? saved.tab : 'keypoints';
+    }
     renderSidebar();
     if (chId) {
       selectChapter(chId);
@@ -89,6 +94,9 @@
     }
 
     renderMath(mount);
+    App.state.readingContext ||= {};
+    App.state.readingContext.knowledge = {chapter:currentChId, tab:currentTab};
+    AppStorage.save(App.state);
   }
 
   /* ============== 考点清单渲染 ============== */
@@ -120,6 +128,7 @@
     for (const kp of filtered) {
       const card = document.createElement('div');
       card.className = 'knowledge-card';
+      card.studySource = kp;
 
       const starStr = '★'.repeat(kp.star || 3);
       const starClass = (kp.star || 3) >= 3 ? 'star-high' : (kp.star || 3) >= 2 ? 'star-mid' : 'star-low';
@@ -146,7 +155,7 @@
         body.hidden = expanded;
         header.querySelector('.knowledge-toggle').textContent = expanded ? '▸' : '▾';
         if (!expanded && !body.dataset.rendered) {
-          body.innerHTML = marked.parse(kp.body || '（无详细内容）');
+          body.innerHTML = StudyMarkdown.parse(kp.body || '（无详细内容）');
           body.dataset.rendered = 'true';
           renderMath(body);
         }
@@ -217,6 +226,7 @@
     for (const ex of filtered) {
       const card = document.createElement('div');
       card.className = 'knowledge-card';
+      card.studySource = ex;
 
       card.innerHTML = `
         <div class="knowledge-card-header" data-expanded="false">
@@ -236,7 +246,7 @@
         body.hidden = expanded;
         header.querySelector('.knowledge-toggle').textContent = expanded ? '▸' : '▾';
         if (!expanded && !body.dataset.rendered) {
-          body.innerHTML = marked.parse(ex.body || '（无详细内容）');
+          body.innerHTML = StudyMarkdown.parse(ex.body || '（无详细内容）');
           body.dataset.rendered = 'true';
           renderMath(body);
         }
@@ -256,10 +266,18 @@
 
     const container = document.createElement('div');
     container.className = 'knowledge-mapping-content markdown-content';
-    container.innerHTML = marked.parse(mapping);
+    container.innerHTML = StudyMarkdown.parse(mapping);
     mount.appendChild(container);
     renderMath(container);
   }
+
+  KnowledgeView.getAIContext = function (element) {
+    const chapter = App.state.chapters?.[currentChId];
+    if (!chapter) return {};
+    const source = element?.closest('.knowledge-card')?.studySource;
+    return {chapterId:chapter.id,chapter:chapter.name,title:source?.title || chapter.name,
+      body:source?.body || (currentTab === 'questions' ? chapter.examMapping : chapter.learningIntro) || ''};
+  };
 
   /* ============== 工具函数 ============== */
   function findRelatedQuiz(ch, keypointTitle) {

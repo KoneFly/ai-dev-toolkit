@@ -36,7 +36,7 @@
     if (!btn) return;
     const bank = App.state.aiQuestionBank || {};
     const total = Object.values(bank).reduce((s, ch) => s + (ch.questions || []).length, 0);
-    btn.textContent = `✨ AI 题${total > 0 ? ` (${total})` : ''}`;
+    btn.textContent = `AI 题${total > 0 ? ` (${total})` : ''}`;
   }
 
   /* ============== AI 出题面板逻辑 ============== */
@@ -119,6 +119,7 @@
           if (QuizView.getMode && QuizView.getMode() === 'ai') {
             QuizView.render(chId);
           }
+          App.refreshProgress();
         } else {
           progressEl.innerHTML = `<div style="color:var(--ink-red);">⚠️ 未能生成任何题目</div>`;
         }

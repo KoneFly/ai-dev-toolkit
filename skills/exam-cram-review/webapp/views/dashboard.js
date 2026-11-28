@@ -16,6 +16,16 @@
     document.getElementById('stat-questions').textContent = stats.questionCount;
     document.getElementById('stat-correct').textContent = stats.correctRate + '%';
     document.getElementById('stat-weak').textContent = stats.weakest;
+    const bankMount = document.getElementById('question-bank-progress');
+    bankMount.replaceChildren();
+    for (const [mode,label] of [['quiz','自测题'],['example','例题练习'],['ai','AI 题']]) {
+      const bank = AppStorage.computeGlobalStats(App.state,chapters,mode);
+      const row = document.createElement('div');row.className='question-bank-progress-row';row.dataset.mode=mode;
+      const name = document.createElement('strong');name.textContent=label;
+      const detail = document.createElement('span');
+      detail.textContent=`已练 ${bank.progressTouched} / ${bank.progressTotal} · 会 ${bank.right} · 不会 ${bank.wrong} · 未做 ${bank.untouched}`;
+      row.append(name,detail);bankMount.appendChild(row);
+    }
 
     // 章节掌握度列表
     const mountMast = document.getElementById('chapter-mastery');
@@ -110,12 +120,12 @@
         `;
         item.querySelector('[data-act="open"]').onclick = (e) => {
           e.stopPropagation();
-          App.openQuizForChapter(mis.chId, mis.qIdx);
+          App.openQuizForChapter(mis.chId, mis.qIdx, mis.mode || 'quiz', mis.key);
         };
         item.querySelector('[data-act="explain"]').onclick = (e) => {
           e.stopPropagation();
           if (window.AIView && AIView.explainMistake) {
-            AIView.explainMistake(mis.chId, mis.qIdx);
+            AIView.explainMistake(mis.chId, mis.qIdx, mis.mode || 'quiz', mis.key);
           } else {
             App.showToast('AI 讲解功能未加载');
           }
