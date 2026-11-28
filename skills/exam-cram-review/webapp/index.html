@@ -18,6 +18,8 @@
   <script src="https://cdn.jsdelivr.net/npm/cytoscape-node-html-label@1.2.2/dist/cytoscape-node-html-label.min.js"></script>
 
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="practice.css">
+  <link rel="stylesheet" href="reader-ai.css">
 </head>
 <body>
 
@@ -30,8 +32,8 @@
       <button data-view="practice" class="view-btn">✍️ 练习</button>
     </nav>
     <div class="progress">
-      <span class="progress-text" id="progress-text">0 / 0</span>
-      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="bank-progress-text"><span class="progress-text" id="progress-text">自测已练 0 / 0</span><small id="progress-other-text">例题 0/0 · AI 0/0</small></div>
+      <div class="progress-bar" title="自测题完成度"><div class="progress-fill" id="progress-fill"></div></div>
     </div>
     <button id="editor-config" class="ghost" title="配置首选编辑器">⚙ 编辑器</button>
     <button id="export-pdf" class="ghost" title="导出 PDF / 打印">🖨 导出</button>
@@ -57,11 +59,16 @@
       <h2>复习仪表盘</h2>
       <div class="stats-grid">
         <div class="stat-card"><div class="stat-value" id="stat-chapters">0</div><div class="stat-label">章节数</div></div>
-        <div class="stat-card"><div class="stat-value" id="stat-questions">0</div><div class="stat-label">题目总数</div></div>
-        <div class="stat-card"><div class="stat-value" id="stat-correct">0%</div><div class="stat-label">总体正确率</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-questions">0</div><div class="stat-label">自测题数</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-correct">0%</div><div class="stat-label">自测已练题正确率</div></div>
         <div class="stat-card"><div class="stat-value" id="stat-weak">-</div><div class="stat-label">最薄弱章节</div></div>
       </div>
-      <h3>各章节掌握度</h3>
+      <section class="question-bank-progress" aria-label="各题库练习进度">
+        <h3>各题库练习进度</h3>
+        <div id="question-bank-progress"></div>
+        <p>已练＝点过「我会／不会」的题数；仅查看题目或答案不会计入。自测、例题和AI题分别统计，进度条只表示自测完成度。</p>
+      </section>
+      <h3>各章节自测掌握度</h3>
       <div id="chapter-mastery"></div>
       <h3>最近错题</h3>
       <div id="recent-mistakes"></div>
@@ -131,6 +138,7 @@
           </div>
           <input type="text" id="knowledge-search" placeholder="搜索考点/例题...">
         </div>
+        <p class="reader-ai-hint">划选不懂的词句后点击「问 AI」，讲解会自动保存。</p>
         <div id="knowledge-content" class="knowledge-content"></div>
       </div>
     </div>
@@ -150,11 +158,26 @@
           <div class="quiz-mode-switch">
             <button id="quiz-mode-quiz" class="active">自测题</button>
             <button id="quiz-mode-example">例题练习</button>
-            <button id="quiz-mode-ai">✨ AI 题</button>
+            <button id="quiz-mode-ai">AI 题</button>
           </div>
           <button id="quiz-ai-gen" class="primary" title="用 AI 基于本章生成新题">✨ AI 出题</button>
           <button id="quiz-shuffle">随机顺序</button>
         </div>
+
+        <details id="quiz-overview" class="quiz-overview" open>
+          <summary><strong>本章题目总览</strong><span id="quiz-overview-counts"></span></summary>
+          <div class="quiz-overview-tools">
+            <div class="quiz-overview-filters" role="group" aria-label="按答题状态筛选">
+              <button type="button" data-quiz-filter="all" class="active" aria-pressed="true">全部</button>
+              <button type="button" data-quiz-filter="wrong" aria-pressed="false">✗ 不会</button>
+              <button type="button" data-quiz-filter="right" aria-pressed="false">✓ 已会</button>
+              <button type="button" data-quiz-filter="untouched" aria-pressed="false">○ 未做</button>
+            </div>
+            <input id="quiz-overview-search" type="search" placeholder="搜索本章题目" aria-label="搜索本章题目">
+          </div>
+          <div id="quiz-question-grid" class="quiz-question-grid" aria-label="本章题目，点击可直接跳转"></div>
+          <p id="quiz-overview-hint" class="quiz-overview-hint">蓝框是当前题 · 点击题卡跳转</p>
+        </details>
 
         <!-- AI 出题折叠面板 -->
         <div id="quiz-ai-panel" class="quiz-ai-panel" hidden>
@@ -183,6 +206,7 @@
               <button data-judge="right" class="judge-btn right">✓ 我会</button>
               <button data-judge="wrong" class="judge-btn wrong">✗ 不会</button>
             </div>
+            <div id="quiz-discussion" class="quiz-discussion" hidden></div>
           </div>
         </div>
         <div class="quiz-nav">
@@ -299,9 +323,11 @@
   <div id="print-area" class="print-only"></div>
 
   <!-- 应用脚本 -->
+  <script src="markdown.js"></script>
   <script src="parser.js"></script>
   <script src="storage.js"></script>
   <script src="ai-client.js"></script>
+  <script src="ai-study.js"></script>
   <script src="editor.js"></script>
   <script src="views/dashboard.js"></script>
   <script src="views/knowledge.js"></script>
@@ -313,6 +339,7 @@
   <script src="views/overview.js"></script>
   <script src="views/read.js"></script>
   <script src="views/practice.js"></script>
+  <script src="views/reader-ai.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

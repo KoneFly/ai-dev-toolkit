@@ -61,6 +61,25 @@
 
   /* ============== 业务方法 ============== */
 
+  // Existing q-/e- keys stay unchanged; AI IDs do not share self-test records.
+  Storage.practiceItems = function (state, chapter, mode = 'quiz') {
+    if (mode === 'example') return (chapter.examples || []).map((example, index) => {
+      const body = example.body || '';
+      const match = body.match(/\*\*典型题型\*\*[：:]?\s*[\r\n]+>?\s*([\s\S]*?)(?=\n\n|\*\*解|\n##)/) || body.match(/^>\s+([\s\S]*?)(?=\n\n|\n\*\*|\n##)/m);
+      return {title:example.title, question:match ? match[1].trim().replace(/^>\s?/gm, '') : body.slice(0,300),
+        answer:body, isExample:true, practiceKey:`e-${index}`, sourceIndex:index, practiceMode:'example'};
+    });
+    if (mode === 'ai') return (state.aiQuestionBank?.[chapter.id]?.questions || []).map((question,index) => {
+      // Imported older banks without IDs retain a deterministic identity.
+      let fingerprint = 2166136261;
+      if (!question.id) for (const char of JSON.stringify([question.title,question.question,question.answer])) fingerprint = Math.imul(fingerprint ^ char.charCodeAt(0),16777619) >>> 0;
+      return {...question, title:question.title || 'AI 题', isAI:true,
+        practiceKey:`a-${question.id || fingerprint.toString(16)}`, sourceIndex:index, practiceMode:'ai'};
+    });
+    return (chapter.quizQuestions || []).map((question,index) => ({...question,
+      practiceKey:`q-${index}`, sourceIndex:index, practiceMode:'quiz'}));
+  };
+
   /**
    * 记录公式的答题结果
    */
@@ -104,13 +123,14 @@
    * @returns {{total, right, wrong, untouched, rate, level}}
    *   level: 'green' | 'yellow' | 'red' | 'gray'
    */
-  Storage.computeMastery = function (state, chapter) {
-    const total = chapter.quizQuestions.length;
+  Storage.computeMastery = function (state, chapter, mode = 'quiz') {
+    const items = Storage.practiceItems(state,chapter,mode);
+    const total = items.length;
     const m = state.mastery[chapter.id] || {};
     let right = 0, wrong = 0;
-    for (const k in m) {
-      if (m[k] === 'right') right++;
-      else if (m[k] === 'wrong') wrong++;
+    for (const item of items) {
+      if (m[item.practiceKey] === 'right') right++;
+      else if (m[item.practiceKey] === 'wrong') wrong++;
     }
     const touched = right + wrong;
     const untouched = total - touched;
@@ -126,13 +146,13 @@
   /**
    * 全局统计
    */
-  Storage.computeGlobalStats = function (state, chapters) {
+  Storage.computeGlobalStats = function (state, chapters, mode = 'quiz') {
     const list = Object.values(chapters);
-    const totalQ = list.reduce((s, c) => s + c.quizQuestions.length, 0);
+    const totalQ = list.reduce((sum,chapter) => sum + Storage.practiceItems(state,chapter,mode).length,0);
     let totalRight = 0, totalTouched = 0;
     let weakest = null;
     for (const c of list) {
-      const m = Storage.computeMastery(state, c);
+      const m = Storage.computeMastery(state, c, mode);
       totalRight += m.right;
       totalTouched += m.right + m.wrong;
       if (m.level === 'red' && (!weakest || m.rate < weakest.rate)) {
@@ -146,7 +166,10 @@
       correctRate,
       weakest: weakest ? weakest.name : '暂无',
       progressTouched: totalTouched,
-      progressTotal: totalQ
+      progressTotal: totalQ,
+      right: totalRight,
+      wrong: totalTouched - totalRight,
+      untouched: totalQ - totalTouched
     };
   };
 

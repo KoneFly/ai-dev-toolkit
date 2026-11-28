@@ -37,6 +37,7 @@ const App = (function () {
   App.switchView = function (name) {
     name = VIEW_ALIAS[name] || name;
     App.currentView = name;
+    if (window.ReaderAI) ReaderAI.syncVisibility();
     document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
     const target = document.getElementById(`view-${name}`);
     if (target) target.classList.add('active');
@@ -52,9 +53,9 @@ const App = (function () {
   };
 
   /* ============== 跨视图跳转 ============== */
-  App.openQuizForChapter = function (chId, qIdx) {
+  App.openQuizForChapter = function (chId, qIdx, mode = 'quiz', key) {
     App.switchView('quiz');
-    QuizView.render(chId, qIdx);
+    QuizView.render(chId, qIdx, mode, key);
   };
 
   /**
@@ -87,13 +88,19 @@ const App = (function () {
   function refreshProgress() {
     if (!App.state.chapters) return;
     const stats = AppStorage.computeGlobalStats(App.state, App.state.chapters);
+    const examples = AppStorage.computeGlobalStats(App.state, App.state.chapters, 'example');
+    const ai = AppStorage.computeGlobalStats(App.state, App.state.chapters, 'ai');
     document.getElementById('progress-text').textContent =
-      `${stats.progressTouched} / ${stats.progressTotal}`;
+      `自测已练 ${stats.progressTouched} / ${stats.progressTotal}`;
+    document.getElementById('progress-other-text').textContent =
+      `例题 ${examples.progressTouched}/${examples.progressTotal} · AI ${ai.progressTouched}/${ai.progressTotal}`;
+    document.querySelector('#topbar .progress').title = '已练只统计点过“我会／不会”的题；例题和AI题独立记录。进度条表示自测完成度。';
     const pct = stats.progressTotal > 0
       ? (stats.progressTouched / stats.progressTotal) * 100
       : 0;
     document.getElementById('progress-fill').style.width = pct + '%';
   }
+  App.refreshProgress = refreshProgress;
 
   /* ============== 加载 ============== */
   App.loadFromFiles = async function (files) {
@@ -195,6 +202,7 @@ const App = (function () {
     if (AIView.bind) AIView.bind();
     if (ReadView.bind) ReadView.bind();
     if (PracticeView.bind) PracticeView.bind();
+    if (window.ReaderAI) ReaderAI.bind();
     document.getElementById('map-fit').onclick = () => MapView.fit();
 
     // 如果有缓存的章节数据，跳过启动屏
